@@ -1,0 +1,91 @@
+# Windows Authentication Attack Detection Rules
+# These rules detect real-world authentication-based attacks
+
+rules:
+  - id: failed_login_bruteforce
+    name: "Brute Force Attack - Multiple Failed Logins"
+    description: "Detects multiple failed login attempts indicating brute force attack"
+    severity: high
+    mitre_attack:
+      tactic: "TA0006"  # Credential Access
+      technique: "T1110"  # Brute Force
+    query:
+      index: "winlogbeat-*"
+      conditions:
+        - field: "winlog.event_id"
+          operator: "equals"
+          value: 4625
+      aggregation:
+        field: "winlog.event_data.TargetUserName"
+        timeframe: "5m"
+        threshold: 5
+    alert:
+      title: "Brute Force Attack Detected"
+      description: "{{ count }} failed login attempts for user {{ user }} from {{ source_ip }}"
+      recommended_action: "Investigate the source IP, check if account is compromised, consider blocking IP"
+
+  - id: account_lockout
+    name: "Account Lockout Due to Failed Logins"
+    description: "User account locked out due to too many failed login attempts"
+    severity: medium
+    mitre_attack:
+      tactic: "TA0006"
+      technique: "T1110"
+    query:
+      index: "winlogbeat-*"
+      conditions:
+        - field: "winlog.event_id"
+          operator: "equals"
+          value: 4740
+    alert:
+      title: "Account Lockout Detected"
+      description: "Account {{ user }} has been locked out"
+      recommended_action: "Verify if lockout is legitimate, check for brute force attempts"
+
+  - id: successful_logon_after_failures
+    name: "Successful Logon After Multiple Failures"
+    description: "Successful authentication after failed attempts - possible successful breach"
+    severity: critical
+    mitre_attack:
+      tactic: "TA0001"  # Initial Access
+      technique: "T1078"  # Valid Accounts
+    query:
+      index: "winlogbeat-*"
+      conditions:
+        - field: "winlog.event_id"
+          operator: "in"
+          value: [4625, 4624]
+      correlation:
+        - failed_event: 4625
+          success_event: 4624
+          same_user: true
+          timeframe: "10m"
+          failed_threshold: 3
+    alert:
+      title: "Successful Login After Brute Force Attempts"
+      description: "User {{ user }} logged in successfully after {{ failed_count }} failed attempts"
+      recommended_action: "URGENT: Investigate immediately, potential account compromise"
+
+  - id: admin_logon_unusual_time
+    name: "Administrator Logon at Unusual Hours"
+    description: "Administrator account logged in outside business hours"
+    severity: medium
+    mitre_attack:
+      tactic: "TA0004"  # Privilege Escalation
+      technique: "T1078.003"  # Valid Accounts: Local Accounts
+    query:
+      index: "winlogbeat-*"
+      conditions:
+        - field: "winlog.event_id"
+          operator: "equals"
+          value: 4624
+        - field: "winlog.event_data.TargetUserName"
+          operator: "contains"
+          value: "admin"
+        - field: "@timestamp"
+          operator: "outside_hours"
+          value: "08:00-18:00"
+    alert:
+      title: "Administrator Login at Unusual Time"
+      description: "Admin user {{ user }} logged in at {{ time }}"
+      recommended_action: "Verify if logon was authorized, check for suspicious activity"

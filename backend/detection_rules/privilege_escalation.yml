@@ -1,0 +1,77 @@
+# Privilege Escalation Detection Rules
+
+rules:
+  - id: new_user_created
+    name: "New User Account Created"
+    description: "A new user account was created on the system"
+    severity: medium
+    mitre_attack:
+      tactic: "TA0003"  # Persistence
+      technique: "T1136.001"  # Create Account: Local Account
+    query:
+      index: "winlogbeat-*"
+      conditions:
+        - field: "winlog.event_id"
+          operator: "equals"
+          value: 4720
+    alert:
+      title: "New User Account Created"
+      description: "User {{ new_user }} created by {{ creator }}"
+      recommended_action: "Verify if account creation was authorized"
+
+  - id: user_added_to_admin_group
+    name: "User Added to Administrators Group"
+    description: "A user was added to a privileged group"
+    severity: high
+    mitre_attack:
+      tactic: "TA0004"  # Privilege Escalation
+      technique: "T1098"  # Account Manipulation
+    query:
+      index: "winlogbeat-*"
+      conditions:
+        - field: "winlog.event_id"
+          operator: "equals"
+          value: 4732
+        - field: "winlog.event_data.TargetUserName"
+          operator: "contains_any"
+          value: ["Administrators", "Domain Admins", "Enterprise Admins"]
+    alert:
+      title: "User Added to Privileged Group"
+      description: "User {{ user }} added to {{ group }} by {{ modifier }}"
+      recommended_action: "Verify if privilege elevation was authorized"
+
+  - id: special_privileges_assigned
+    name: "Special Privileges Assigned to User"
+    description: "Administrative privileges were assigned during logon"
+    severity: medium
+    mitre_attack:
+      tactic: "TA0004"
+      technique: "T1078"
+    query:
+      index: "winlogbeat-*"
+      conditions:
+        - field: "winlog.event_id"
+          operator: "equals"
+          value: 4672
+    alert:
+      title: "Special Privileges Assigned"
+      description: "Special privileges assigned to {{ user }}"
+      recommended_action: "Monitor for suspicious administrative activity"
+
+  - id: password_reset_attempt
+    name: "User Password Reset Attempt"
+    description: "An attempt was made to reset a user password"
+    severity: medium
+    mitre_attack:
+      tactic: "TA0006"  # Credential Access
+      technique: "T1098"  # Account Manipulation
+    query:
+      index: "winlogbeat-*"
+      conditions:
+        - field: "winlog.event_id"
+          operator: "equals"
+          value: 4724
+    alert:
+      title: "Password Reset Attempt"
+      description: "Password for {{ target_user }} reset by {{ actor }}"
+      recommended_action: "Verify if password reset was legitimate"

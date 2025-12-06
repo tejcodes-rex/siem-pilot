@@ -1,0 +1,49 @@
+.logo-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  user-select: none;
+}
+
+.logo-icon {
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 8px rgba(59, 130, 246, 0.3));
+  transition: transform 0.3s ease;
+}
+
+.logo-container:hover .logo-icon {
+  transform: translateY(-2px) scale(1.05);
+}
+
+.logo-text {
+  font-weight: 700;
+  background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.logo-small {
+  gap: 8px;
+}
+
+.logo-medium {
+  gap: 12px;
+}
+
+.logo-large {
+  gap: 16px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .logo-container {
+    gap: 10px;
+  }
+
+  .logo-text {
+    font-size: 18px !important;
+  }
+}

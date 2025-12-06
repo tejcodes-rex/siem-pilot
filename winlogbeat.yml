@@ -1,0 +1,76 @@
+# Winlogbeat Configuration for SIEM-Pilot
+# This collects real Windows Event Logs and sends them to Elasticsearch
+
+winlogbeat.event_logs:
+  # Security Events - Authentication, account management, privilege use
+  - name: Security
+    event_id: 4624, 4625, 4634, 4648, 4672, 4720, 4722, 4723, 4724, 4725, 4726, 4728, 4732, 4735, 4738, 4740, 4756, 4776
+    processors:
+      - drop_event.when.not.or:
+        - equals.winlog.event_id: 4624  # Successful logon
+        - equals.winlog.event_id: 4625  # Failed logon
+        - equals.winlog.event_id: 4634  # Logoff
+        - equals.winlog.event_id: 4648  # Explicit credentials logon
+        - equals.winlog.event_id: 4672  # Special privileges assigned
+        - equals.winlog.event_id: 4720  # User account created
+        - equals.winlog.event_id: 4722  # User account enabled
+        - equals.winlog.event_id: 4724  # Password reset attempt
+        - equals.winlog.event_id: 4725  # User account disabled
+        - equals.winlog.event_id: 4726  # User account deleted
+        - equals.winlog.event_id: 4732  # Member added to security-enabled group
+        - equals.winlog.event_id: 4740  # User account locked out
+        - equals.winlog.event_id: 4776  # Domain controller credential validation
+
+  # System Events - Service state changes, system time changes
+  - name: System
+    event_id: 7030, 7036, 7040, 7045, 1074, 6005, 6006, 6008, 6009, 6013
+
+  # Application Events - Application crashes and errors
+  - name: Application
+    level: warning, error, critical
+
+  # PowerShell Events - Script block logging (potential attacks)
+  - name: Microsoft-Windows-PowerShell/Operational
+    event_id: 4103, 4104, 4105, 4106
+
+  # Windows Defender Events - Malware detection
+  - name: Microsoft-Windows-Windows Defender/Operational
+    event_id: 1006, 1007, 1008, 1009, 1116, 1117, 1118, 1119
+
+  # Sysmon Events (if installed) - Process creation, network connections
+  - name: Microsoft-Windows-Sysmon/Operational
+    ignore_older: 72h
+
+# Add metadata to identify the source
+processors:
+  - add_host_metadata:
+      when.not.contains.tags: forwarded
+  - add_cloud_metadata: ~
+  - add_fields:
+      target: ''
+      fields:
+        log_source: winlogbeat
+        environment: development
+
+# Output to Elasticsearch
+output.elasticsearch:
+  hosts: ["localhost:9200"]
+  index: "winlogbeat-%{[agent.version]}-%{+yyyy.MM.dd}"
+
+# Configure the index lifecycle
+setup.ilm.enabled: false
+setup.template.name: "winlogbeat"
+setup.template.pattern: "winlogbeat-*"
+
+# Kibana configuration (optional - for setting up dashboards)
+setup.kibana:
+  host: "localhost:5601"
+
+# Logging configuration
+logging.level: info
+logging.to_files: true
+logging.files:
+  path: C:/ProgramData/winlogbeat/Logs
+  name: winlogbeat
+  keepfiles: 7
+  permissions: 0644
